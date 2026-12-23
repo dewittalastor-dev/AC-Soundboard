@@ -70,9 +70,10 @@ class MainActivity : Activity() {
         controls.addView(stop)
         val volLabel = label("  VOLUME", 14f, Color.rgb(92, 225, 255))
         controls.addView(volLabel)
-        val slider = SeekBar(this).apply { max = 100; progress = 85 }
+        val slider = SeekBar(this).apply { max = 200; progress = 100 }
         slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { volume = p / 100f }
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { volume = (p / 100f).coerceIn(0f, 2f)
+                volLabel.text = "  VOLUME ${p}%" }
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
@@ -166,7 +167,7 @@ class MainActivity : Activity() {
                 for (i in 0 until total) {
                     val inGap = double && i in segment until (segment + sampleRate / 8)
                     val t = if (double && i >= segment + sampleRate / 8) i - segment - sampleRate / 8 else i
-                    samples[i] = if (inGap) 0 else (sin(2.0 * PI * freq * t / sampleRate) * 22000 * volume).toInt().toShort()
+                    samples[i] = if (inGap) 0 else (sin(2.0 * PI * freq * t / sampleRate) * 16000 * volume.coerceAtMost(2f)).toInt().toShort()
                 }
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
