@@ -7,6 +7,7 @@ import android.media.MediaPlayer
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.media.AudioTrack
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioTrack.MODE_STATIC
 import android.net.Uri
@@ -26,7 +27,9 @@ import kotlin.math.sin
 class MainActivity : Activity() {
     private var player: MediaPlayer? = null
     private var currentTrack: AudioTrack? = null
-    private var volume = 0.85f
+    private var volume = 1.0f
+    private var micMode = false
+    private lateinit var micButton: Button
     private val imported = mutableListOf<Pair<String, Uri>>()
     private lateinit var status: TextView
     private lateinit var soundList: LinearLayout
@@ -68,6 +71,23 @@ class MainActivity : Activity() {
         val stop = makeButton("■  STOP ALL", Color.rgb(112, 35, 64))
         stop.setOnClickListener { stopAudio(); status.text = "STOPPED" }
         controls.addView(stop)
+
+        micButton = makeButton("MIC MODE: OFF", Color.rgb(31, 56, 91))
+        micButton.setOnClickListener {
+            micMode = !micMode
+            micButton.text = if (micMode) "MIC MODE: ON" else "MIC MODE: OFF"
+            micButton.setBackgroundColor(
+                if (micMode) Color.rgb(20, 115, 90) else Color.rgb(31, 56, 91)
+            )
+            applyMicRoute()
+            status.text = if (micMode) {
+                "MIC MODE ON • Attempting headset speaker output"
+            } else {
+                "MIC MODE OFF • Default audio output"
+            }
+        }
+        controls.addView(micButton)
+
         val volLabel = label("  VOLUME", 14f, Color.rgb(92, 225, 255))
         controls.addView(volLabel)
         val slider = SeekBar(this).apply { max = 200; progress = 100 }
@@ -90,6 +110,15 @@ class MainActivity : Activity() {
         addToneButton("LOW ALERT", 220.0, 700)
         addToneButton("DOUBLE BEEP", 740.0, 140, true)
         setContentView(outer)
+    }
+
+    private fun applyMicRoute() {
+        val speaker = getSystemService(AudioManager::class.java)
+            .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+
+        player?.setPreferredDevice(if (micMode) speaker else null)
+        currentTrack?.setPreferredDevice(if (micMode) speaker else null)
     }
 
     private fun makeButton(text: String, color: Int): Button =
@@ -146,7 +175,8 @@ class MainActivity : Activity() {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 setDataSource(this@MainActivity, uri)
-                setVolume(volume, volume)
+                if (micMode) applyMicRoute()
+                setVolume(volume.coerceAtMost(1f), volume.coerceAtMost(1f))
                 setOnCompletionListener { it.release(); player = null; status.text = "READY" }
                 prepare()
                 start()
@@ -175,6 +205,7 @@ class MainActivity : Activity() {
                     .setBufferSizeInBytes(samples.size * 2)
                     .setTransferMode(MODE_STATIC).build()
                 currentTrack = track
+                if (micMode) applyMicRoute()
                 track.write(samples, 0, samples.size)
                 track.play()
                 Thread.sleep(if (double) duration * 2L + 150 else duration.toLong() + 100)
